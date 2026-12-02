@@ -1,12 +1,22 @@
 provider "aws" {
-  region = "ap-south-1"
+  region = var.region
+
+  default_tags {
+    tags = {
+      Project     = "hotel-booking"
+      Environment = "dev"
+      ManagedBy   = "terraform"
+    }
+  }
 }
 
 module "network" {
   source = "../../modules/network"
 
-  environment = "dev"
-  vpc_cidr    = "10.0.0.0/16"
+  environment        = "dev"
+  vpc_cidr           = "10.0.0.0/16"
+  az_count           = 2
+  enable_nat_gateway = false
 }
 
 module "ecs" {
@@ -20,9 +30,20 @@ module "rds" {
 
   environment = "dev"
 
-  db_instance_class = "db.t3.micro"
+  vpc_id              = module.network.vpc_id
+  subnet_ids          = module.network.private_subnet_ids
+  allowed_cidr_blocks = [module.network.vpc_cidr]
 
-  backup_retention = 1
-
+  db_instance_class   = "db.t3.micro"
+  multi_az            = false
+  backup_retention    = 1
   deletion_protection = false
+  skip_final_snapshot = true
+}
+
+module "backup_bucket" {
+  source = "../../modules/backup_bucket"
+
+  environment    = "dev"
+  retention_days = 7
 }

@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform (${{ matrix.env }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [dev, prod]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Format check
+        run: terraform fmt -check -recursive
+        working-directory: infra
+
+      - name: Init (no backend)
+        run: terraform init -backend=false -input=false
+        working-directory: infra/envs/${{ matrix.env }}
+
+      - name: Validate
+        run: terraform validate
+        working-directory: infra/envs/${{ matrix.env }}
+
+  database:
+    name: Database migrations, seed, backup and restore
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: hotel_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hotel_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: hotel_db
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply migrations
+        run: |
+          for f in database/migrations/*.sql; do
+            echo "Applying $f"
+            psql -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+      - name: Load seed data
+        run: psql -v ON_ERROR_STOP=1 -f database/seeds/seed.sql
+
+      - name: Verify seed data
+        run: |
+          bookings="$(psql -tA -c 'SELECT COUNT(*) FROM hotel_bookings')"
+          events="$(psql -tA -c 'SELECT COUNT(*) FROM booking_events')"
+          echo "bookings=${bookings} events=${events}"
+          test "${bookings}" = "100"
+          test "${events}" = "100"
+
+      - name: Backup and restore round trip
+        run: |
+          bash scripts/backup.sh
+          before="$(psql -tA -c 'SELECT COUNT(*) FROM hotel_bookings')"
+          bash scripts/restore.sh --yes "$(ls backups/*.sql.gz | head -n 1)"
+          after="$(psql -tA -c 'SELECT COUNT(*) FROM hotel_bookings')"
+          echo "before=${before} after=${after}"
+          test "${before}" = "${after}"
+
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck scripts/*.sh
