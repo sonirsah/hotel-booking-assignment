@@ -56,12 +56,12 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
       PGDATABASE: hotel_db
-      CI_LOG: ${{ runner.temp }}/ci.log
     steps:
       - uses: actions/checkout@v4
 
       - name: Client versions
         run: |
+          echo "CI_LOG=${RUNNER_TEMP}/ci.log" >> "$GITHUB_ENV"
           echo "::notice title=PostgreSQL client::$(psql --version) | $(pg_dump --version)"
 
       - name: Apply migrations
