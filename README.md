@@ -2,8 +2,6 @@
 
 [![CI](https://github.com/sonirsah/hotel-booking-assignment/actions/workflows/ci.yml/badge.svg)](https://github.com/sonirsah/hotel-booking-assignment/actions/workflows/ci.yml)
 
-[![CI](https://github.com/sonirsah/hotel-booking-assignment/actions/workflows/ci.yml/badge.svg)](https://github.com/sonirsah/hotel-booking-assignment/actions/workflows/ci.yml)
-
 A small, production-style setup for a hotel booking data layer:
 
 - **PostgreSQL schema, indexes and seed data**, run locally with Docker Compose.
